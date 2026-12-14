@@ -238,5 +238,336 @@ footer p {
   <p>© 2026 KYVORA. All rights reserved.</p>
 </footer>
 
+<!-- KYVORA 3D STUDIO -->
+<section id="kyvora-studio">
+  <div class="kv-heading">
+    <span>KYVORA / CREATION LAB</span>
+    <h2>Turn your thoughts into 3D.</h2>
+    <p>Imagine something. Build it. Make it yours.</p>
+  </div>
+
+  <div class="kv-prompt">
+    <textarea id="kv-idea" placeholder="Describe your project... e.g. A solar system with planets."></textarea>
+    <button id="kv-generate">✦ Create my 3D model</button>
+    <p id="kv-status">Your creative workspace is ready.</p>
+  </div>
+
+  <div class="kv-layout">
+    <div class="kv-view">
+      <div id="kv-canvas"></div>
+      <small>Drag to rotate • Scroll to zoom • Tap objects to select</small>
+    </div>
+
+    <div class="kv-tools">
+      <h3>3D EDITOR</h3>
+      <p>Add objects</p>
+      <button data-add="box">＋ Cube</button>
+      <button data-add="sphere">＋ Sphere</button>
+      <button data-add="cylinder">＋ Cylinder</button>
+
+      <p>Edit selected object</p>
+      <button id="kv-left">Move left</button>
+      <button id="kv-right">Move right</button>
+      <button id="kv-rotate">↻ Rotate</button>
+      <button id="kv-grow">＋ Enlarge</button>
+      <button id="kv-shrink">－ Shrink</button>
+      <label>Object colour</label>
+      <input type="color" id="kv-color" value="#8b5cf6">
+      <button id="kv-delete">Delete object</button>
+      <button id="kv-clear">Clear workspace</button>
+    </div>
+  </div>
+</section>
+
+<style>
+#kyvora-studio{
+ background:#09090e;
+ color:white;
+ padding:35px 18px;
+ font-family:Arial,sans-serif;
+ border-top:1px solid #282433;
+}
+#kyvora-studio *{box-sizing:border-box}
+#kyvora-studio .kv-heading{text-align:center;margin-bottom:25px}
+#kyvora-studio .kv-heading span{
+ color:#a78bfa;font-size:12px;letter-spacing:3px;
+}
+#kyvora-studio h2{font-size:30px;margin:12px 0}
+#kyvora-studio p{color:#aaa}
+#kyvora-studio .kv-prompt{
+ max-width:850px;margin:20px auto;
+ background:#171720;padding:16px;border-radius:14px;
+ border:1px solid #393343;
+}
+#kyvora-studio textarea{
+ width:100%;min-height:85px;background:transparent;
+ color:white;border:0;outline:none;resize:vertical;
+ font-size:16px;
+}
+#kyvora-studio button{
+ background:#24232f;color:white;
+ border:1px solid #494252;border-radius:8px;
+ padding:11px;margin:4px;cursor:pointer;
+}
+#kyvora-studio button:hover{border-color:#a78bfa}
+#kyvora-studio #kv-generate{
+ background:#8054dc;border:0;padding:13px 20px;
+}
+#kyvora-studio #kv-status{font-size:13px}
+#kyvora-studio .kv-layout{
+ max-width:1100px;margin:auto;
+ display:grid;grid-template-columns:1fr 220px;gap:15px;
+}
+#kyvora-studio .kv-view{
+ height:420px;background:#11111b;
+ border:1px solid #393343;border-radius:13px;
+ position:relative;overflow:hidden;
+}
+#kyvora-studio #kv-canvas{width:100%;height:100%}
+#kyvora-studio #kv-canvas canvas{
+ width:100%;height:100%;display:block;
+}
+#kyvora-studio .kv-view small{
+ position:absolute;bottom:10px;left:10px;
+ color:#aaa;pointer-events:none;font-size:11px;
+}
+#kyvora-studio .kv-tools{
+ background:#171720;padding:13px;
+ border:1px solid #393343;border-radius:13px;
+}
+#kyvora-studio .kv-tools button{width:100%;margin:3px 0}
+#kyvora-studio .kv-tools label{
+ display:block;color:#aaa;margin:12px 0 5px;
+}
+#kyvora-studio #kv-color{width:100%;height:38px}
+@media(max-width:650px){
+ #kyvora-studio .kv-layout{grid-template-columns:1fr}
+ #kyvora-studio .kv-view{height:330px}
+ #kyvora-studio h2{font-size:25px}
+}
+</style>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+import {OrbitControls} from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+
+const root=document.getElementById('kv-canvas');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x11111b);
+
+const camera=new THREE.PerspectiveCamera(55,1,0.1,1000);
+camera.position.set(5,5,8);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+root.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+
+scene.add(new THREE.AmbientLight(0xffffff,1.5));
+
+const light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(5,8,5);
+scene.add(light);
+
+scene.add(new THREE.GridHelper(20,20,0x7755aa,0x292939));
+
+let objects=[];
+let selected=null;
+
+function resize(){
+ const w=root.clientWidth;
+ const h=root.clientHeight;
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+ renderer.setSize(w,h);
+}
+new ResizeObserver(resize).observe(root);
+resize();
+
+function addObject(type,color=0x9b72ff,x=0,z=0){
+ let geometry;
+ if(type==='sphere')
+  geometry=new THREE.SphereGeometry(.7,32,24);
+ else if(type==='cylinder')
+  geometry=new THREE.CylinderGeometry(.5,.5,1.5,32);
+ else
+  geometry=new THREE.BoxGeometry(1,1,1);
+
+ const mesh=new THREE.Mesh(
+  geometry,
+  new THREE.MeshStandardMaterial({color,roughness:.45})
+ );
+
+ mesh.position.set(x,.7,z);
+ mesh.userData.originalColor=color;
+ scene.add(mesh);
+ objects.push(mesh);
+ select(mesh);
+ return mesh;
+}
+
+function select(obj){
+ if(selected)selected.material.emissive.setHex(0);
+ selected=obj;
+ if(obj){
+  obj.material.emissive.setHex(0x292040);
+  document.getElementById('kv-color').value=
+  '#'+obj.material.color.getHexString();
+ }
+}
+
+function status(message){
+ document.getElementById('kv-status').textContent=message;
+}
+
+document.querySelectorAll('#kyvora-studio [data-add]').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  addObject(btn.dataset.add);
+  status('New object added. Select and edit it!');
+ });
+});
+
+document.getElementById('kv-left').onclick=()=>{
+ if(selected)selected.position.x-=.3;
+ else status('Select an object first.');
+};
+
+document.getElementById('kv-right').onclick=()=>{
+ if(selected)selected.position.x+=.3;
+ else status('Select an object first.');
+};
+
+document.getElementById('kv-rotate').onclick=()=>{
+ if(selected)selected.rotation.y+=Math.PI/4;
+ else status('Select an object first.');
+};
+
+document.getElementById('kv-grow').onclick=()=>{
+ if(selected)selected.scale.multiplyScalar(1.2);
+ else status('Select an object first.');
+};
+
+document.getElementById('kv-shrink').onclick=()=>{
+ if(selected)selected.scale.multiplyScalar(.8);
+ else status('Select an object first.');
+};
+
+document.getElementById('kv-color').oninput=e=>{
+ if(selected)selected.material.color.set(e.target.value);
+};
+
+document.getElementById('kv-delete').onclick=()=>{
+ if(!selected)return status('Select an object first.');
+ scene.remove(selected);
+ selected.geometry.dispose();
+ selected.material.dispose();
+ objects=objects.filter(o=>o!==selected);
+ selected=null;
+ status('Object deleted.');
+};
+
+function clear(){
+ objects.forEach(o=>{
+  scene.remove(o);
+  o.geometry.dispose();
+  o.material.dispose();
+ });
+ objects=[];
+ selected=null;
+}
+document.getElementById('kv-clear').onclick=()=>{
+ clear();
+ status('Workspace cleared.');
+};
+
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+
+renderer.domElement.addEventListener('pointerdown',e=>{
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+ pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(objects);
+ if(hits.length)select(hits[0].object);
+});
+
+function solarSystem(){
+ const sun=addObject('sphere',0xffbd42);
+ sun.position.set(0,1,0);
+ sun.scale.setScalar(1.4);
+
+ const colors=[
+  0x9b72ff,0x48aaff,0xff6767,
+  0x50cc99,0xe4a45a,0xc78bff
+ ];
+
+ colors.forEach((color,i)=>{
+  const angle=i*1.05;
+  const distance=2.3+i*.6;
+  const planet=addObject('sphere',color);
+  planet.scale.setScalar(.3+i*.04);
+  planet.position.set(
+   Math.cos(angle)*distance,1,
+   Math.sin(angle)*distance
+  );
+ });
+}
+
+function rocket(){
+ const body=addObject('cylinder',0xeeeeee);
+ body.scale.set(.7,2.2,.7);
+ body.position.y=1.5;
+
+ const nose=addObject('sphere',0x9b72ff);
+ nose.scale.set(.7,.5,.7);
+ nose.position.y=3;
+
+ const window=addObject('sphere',0x42bfff);
+ window.scale.set(.3,.3,.3);
+ window.position.set(0,1.8,.55);
+}
+
+document.getElementById('kv-generate').onclick=()=>{
+ const idea=document.getElementById('kv-idea').value.toLowerCase().trim();
+
+ if(!idea)return status('Please describe your idea first.');
+
+ clear();
+
+ if(idea.includes('solar')||idea.includes('planet')){
+  solarSystem();
+ }else if(idea.includes('rocket')){
+  rocket();
+ }else if(idea.includes('house')||idea.includes('building')){
+  const base=addObject('box',0xeeeeee);
+  base.scale.set(2,1.5,2);
+  base.position.y=.75;
+  const roof=addObject('cylinder',0x9b72ff);
+  roof.scale.set(1.5,.8,1.5);
+  roof.position.y=2;
+ }else{
+  addObject('box');
+  addObject('sphere',0x42bfff,1.5,0);
+  addObject('cylinder',0xffbd42,-1.5,0);
+ }
+
+ status('Your starter 3D model is ready! Select objects to edit.');
+};
+
+function animate(){
+ requestAnimationFrame(animate);
+ controls.update();
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+<!-- END KYVORA 3D STUDIO -->
+
 </body>
 </html>
